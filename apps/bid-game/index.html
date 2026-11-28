@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Bid Game</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bid Game">
+<style>
+  :root{
+    --bg:#0f172a;
+    --card:#1e293b;
+    --card2:#273549;
+    --p1color:#38bdf8;
+    --p2color:#f472b6;
+    --text:#f1f5f9;
+    --muted:#94a3b8;
+    --good:#4ade80;
+    --bad:#f87171;
+    --border:#334155;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #app{
+    max-width:480px;
+    margin:0 auto;
+    min-height:100vh;
+    padding:calc(env(safe-area-inset-top, 0px) + 36px) 16px calc(env(safe-area-inset-bottom, 0px) + 20px);
+    display:flex;
+    flex-direction:column;
+  }
+  h1{
+    font-size:1.4rem;
+    text-align:center;
+    margin:8px 0 4px;
+    letter-spacing:0.02em;
+  }
+  .subtitle{
+    text-align:center;
+    color:var(--muted);
+    font-size:0.85rem;
+    margin-bottom:20px;
+  }
+  .screen{display:none;}
+  .screen.active{display:flex;flex-direction:column;gap:16px;}
+
+  .card{
+    background:var(--card);
+    border-radius:14px;
+    padding:16px;
+    border:1px solid var(--border);
+  }
+  label{
+    display:block;
+    font-size:0.8rem;
+    color:var(--muted);
+    margin-bottom:6px;
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+  }
+  input[type=text]{
+    width:100%;
+    padding:12px 14px;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--card2);
+    color:var(--text);
+    font-size:1.1rem;
+    margin-bottom:14px;
+  }
+  .radio-row{
+    display:flex;
+    gap:10px;
+    margin-bottom:14px;
+  }
+  .radio-opt{
+    flex:1;
+    padding:10px;
+    text-align:center;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--card2);
+    cursor:pointer;
+    font-size:0.95rem;
+  }
+  .radio-opt.selected{
+    border-color:var(--p1color);
+    background:rgba(56,189,248,0.15);
+    color:var(--p1color);
+    font-weight:600;
+  }
+  button{
+    width:100%;
+    padding:14px;
+    border-radius:12px;
+    border:none;
+    font-size:1.05rem;
+    font-weight:600;
+    cursor:pointer;
+    background:#38bdf8;
+    color:#04202e;
+  }
+  button:disabled{
+    background:var(--border);
+    color:var(--muted);
+    cursor:not-allowed;
+  }
+  button.secondary{
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--muted);
+  }
+  .status-msg{
+    font-size:0.85rem;
+    color:var(--bad);
+    text-align:center;
+    min-height:1.2em;
+    margin-top:-4px;
+  }
+
+  .swatch-grid{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-bottom:16px;
+  }
+  .swatch{
+    width:32px;
+    height:32px;
+    border-radius:50%;
+    border:2px solid transparent;
+    cursor:pointer;
+    outline:none;
+  }
+  .swatch.selected{
+    outline:3px solid #fff;
+    outline-offset:2px;
+  }
+
+  .scoreboard{
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .score-box{
+    flex:1;
+    background:var(--card2);
+    border-radius:12px;
+    padding:12px;
+    text-align:center;
+    border-bottom:3px solid transparent;
+  }
+  .score-box.p1{border-bottom-color:var(--p1color);}
+  .score-box.p2{border-bottom-color:var(--p2color);}
+  .score-box .name{
+    font-size:0.8rem;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:0.04em;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .score-box .total{
+    font-size:1.8rem;
+    font-weight:700;
+    margin-top:2px;
+  }
+  .score-box.p1 .total{color:var(--p1color);}
+  .score-box.p2 .total{color:var(--p2color);}
+
+  .round-pill{
+    text-align:center;
+    font-size:0.85rem;
+    color:var(--muted);
+  }
+  .round-pill b{color:var(--text);}
+
+  .stage-header{
+    font-weight:700;
+    font-size:1.05rem;
+    text-align:center;
+    margin-bottom:14px;
+    color:var(--text);
+  }
+
+  .entry-block{
+    margin-bottom:14px;
+  }
+  .entry-block:last-of-type{margin-bottom:8px;}
+  .who-row{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:8px;
+  }
+  .who-row .n{font-weight:600;font-size:1rem;}
+  .who-row .role{font-size:0.72rem;color:var(--muted);}
+  .who-row .picked{
+    font-weight:700;
+    font-size:1.1rem;
+    color:var(--muted);
+  }
+  .who-row .picked.clickable{
+    cursor:pointer;
+    text-decoration:underline dotted;
+  }
+  .who-row.p1 .picked.clickable{color:var(--p1color);}
+  .who-row.p2 .picked.clickable{color:var(--p2color);}
+
+  .keypad{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .keypad-row{
+    display:flex;
+    gap:8px;
+  }
+  .key{
+    flex:1;
+    padding:14px 0;
+    margin:0;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--card2);
+    color:var(--text);
+    font-size:1.05rem;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .key.selected{
+    background:#38bdf8;
+    color:#04202e;
+    border-color:#38bdf8;
+  }
+  .key.disabled{
+    opacity:0.3;
+    pointer-events:none;
+    cursor:not-allowed;
+    background:var(--card);
+    color:var(--muted);
+  }
+  .key.bid-marker{
+    box-shadow: inset 0 0 0 3px #fbbf24;
+  }
+  .key.bid-marker.selected{
+    box-shadow: inset 0 0 0 3px #fbbf24;
+  }
+
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:0.82rem;
+  }
+  th,td{
+    padding:6px 4px;
+    text-align:center;
+    border-bottom:1px solid var(--border);
+  }
+  th{color:var(--muted);font-weight:500;}
+  td.pos{color:var(--good);}
+  td.neg{color:var(--bad);}
+
+  .footer-note{
+    text-align:center;
+    color:var(--muted);
+    font-size:0.75rem;
+    margin-top:auto;
+    padding-top:20px;
+  }
+
+  .modal-overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.65);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    z-index:1000;
+  }
+  .modal-box{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:26px 22px;
+    max-width:340px;
+    width:100%;
+    text-align:center;
+  }
+  .modal-msg{
+    font-size:1.15rem;
+    font-weight:700;
+    margin-bottom:20px;
+    line-height:1.4;
+  }
+  #finalModalOk{
+    width:auto;
+    padding:12px 40px;
+    display:inline-block;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>🂡 The Bid Game</h1>
+  <div class="subtitle">Two-player trick-bidding scorer</div>
+
+  <!-- SETUP SCREEN -->
+  <div class="screen active" id="screen-setup">
+    <div class="card">
+      <label>Player 1 name</label>
+      <input type="text" id="p1name" placeholder="Player 1">
+      <label>Player 1 colour</label>
+      <div class="swatch-grid" id="swatchP1"></div>
+
+      <label>Player 2 name</label>
+      <input type="text" id="p2name" placeholder="Player 2">
+      <label>Player 2 colour</label>
+      <div class="swatch-grid" id="swatchP2"></div>
+
+      <label>Who deals first?</label>
+      <div class="radio-row" id="dealerChoice">
+        <div class="radio-opt selected" data-val="1">Player 1</div>
+        <div class="radio-opt" data-val="2">Player 2</div>
+      </div>
+      <button id="startBtn">Start Game</button>
+    </div>
+    <div class="footer-note">6 rounds. Non-dealer bids first. Bids can never total 13. Tricks always total 13.</div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div class="screen" id="screen-game">
+    <div class="scoreboard">
+      <div class="score-box p1">
+        <div class="name" id="sb-name1">P1</div>
+        <div class="total" id="sb-total1">0</div>
+      </div>
+      <div class="score-box p2">
+        <div class="name" id="sb-name2">P2</div>
+        <div class="total" id="sb-total2">0</div>
+      </div>
+    </div>
+
+    <div class="round-pill">Round <b id="roundNum">1</b> of 6 &middot; Dealer: <b id="dealerName"></b></div>
+
+    <!-- Bidding step -->
+    <div class="card" id="biddingCard">
+      <div class="stage-header" id="bidStageHeader">Round 1: Make bids</div>
+      <div class="entry-block">
+        <div class="who-row" id="bidNonDealerRow">
+          <div>
+            <div class="n" id="bidNonDealerName"></div>
+            <div class="role">Non-dealer &middot; bids first</div>
+          </div>
+          <div class="picked" id="bidNonDealerVal">&ndash;</div>
+        </div>
+        <div class="keypad" id="kp-bidNonDealer"></div>
+      </div>
+      <div class="entry-block">
+        <div class="who-row" id="bidDealerRow">
+          <div>
+            <div class="n" id="bidDealerName"></div>
+            <div class="role">Dealer &middot; bids second</div>
+          </div>
+          <div class="picked" id="bidDealerVal">&ndash;</div>
+        </div>
+        <div class="keypad" id="kp-bidDealer"></div>
+      </div>
+      <div class="status-msg" id="bidStatus">&nbsp;</div>
+      <button id="confirmBidsBtn">Confirm Bids</button>
+    </div>
+
+    <!-- Tricks step -->
+    <div class="card" id="tricksCard" style="display:none;">
+      <div class="stage-header" id="tricksStageHeader">Round 1: Tricks taken</div>
+      <div class="entry-block">
+        <div class="who-row" id="trickRow1">
+          <div>
+            <div class="n" id="trickName1"></div>
+            <div class="role" id="trickBid1"></div>
+          </div>
+          <div class="picked" id="tricksP1Val">&ndash;</div>
+        </div>
+        <div class="keypad" id="kp-tricksP1"></div>
+      </div>
+      <div class="entry-block">
+        <div class="who-row" id="trickRow2">
+          <div>
+            <div class="n" id="trickName2"></div>
+            <div class="role" id="trickBid2"></div>
+          </div>
+          <div class="picked" id="tricksP2Val">&ndash;</div>
+        </div>
+        <div class="keypad" id="kp-tricksP2"></div>
+      </div>
+      <div class="status-msg" id="trickStatus">&nbsp;</div>
+      <button id="confirmTricksBtn">Confirm Tricks &amp; Score Round</button>
+    </div>
+
+    <!-- History -->
+    <div class="card" id="historyCard" style="display:none;">
+      <table>
+        <thead>
+          <tr>
+            <th>Rd</th>
+            <th id="th1">P1</th>
+            <th id="th2">P2</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+
+    <button class="secondary" id="resetBtn">New Game</button>
+  </div>
+
+  <div class="modal-overlay" id="finalModal" style="display:none;">
+    <div class="modal-box">
+      <div class="modal-msg" id="finalModalMsg"></div>
+      <button id="finalModalOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var STORAGE_KEY = "bidGameState_v4";
+  var LAST_PLAYERS_KEY = "bidGameLastPlayers_v1";
+  var PALETTE = [
+    "#38bdf8","#f472b6","#4ade80",
+    "#facc15","#fb923c","#a78bfa"
+  ];
+
+  var state = null;
+  var selectedColorP1 = PALETTE[0];
+  var selectedColorP2 = PALETTE[1];
+
+  function freshState(p1,p2,dealerIsP1,colorP1,colorP2){
+    return {
+      p1:p1, p2:p2,
+      colorP1:colorP1, colorP2:colorP2,
+      round:1,
+      dealerIsP1: dealerIsP1,
+      totals:{p1:0,p2:0},
+      history:[]
+    };
+  }
+
+  function save(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+  }
+  function load(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(raw) return JSON.parse(raw);
+    }catch(e){}
+    return null;
+  }
+  function clearSave(){
+    try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
+  }
+  function saveLastPlayers(p1,p2,colorP1,colorP2){
+    try{ localStorage.setItem(LAST_PLAYERS_KEY, JSON.stringify({p1:p1,p2:p2,colorP1:colorP1,colorP2:colorP2})); }catch(e){}
+  }
+  function loadLastPlayers(){
+    try{
+      var raw = localStorage.getItem(LAST_PLAYERS_KEY);
+      if(raw) return JSON.parse(raw);
+    }catch(e){}
+    return null;
+  }
+
+  function calcScore(bid, take){
+    if(take >= bid){
+      return bid*10 - (take-bid)*10;
+    } else {
+      return -10*take;
+    }
+  }
+
+  function show(id){
+    document.querySelectorAll(".screen").forEach(function(s){ s.classList.remove("active"); });
+    document.getElementById(id).classList.add("active");
+  }
+
+  function setDisplay(id, visible){
+    document.getElementById(id).style.display = visible ? "" : "none";
+  }
+
+  function applyPlayerColors(colorP1, colorP2){
+    document.documentElement.style.setProperty("--p1color", colorP1);
+    document.documentElement.style.setProperty("--p2color", colorP2);
+  }
+
+  // ---------- COLOUR SWATCHES (setup screen) ----------
+  function buildSwatchGrid(containerId, onSelect){
+    var container = document.getElementById(containerId);
+    container.innerHTML = "";
+    PALETTE.forEach(function(hex){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "swatch";
+      b.style.background = hex;
+      b.dataset.color = hex;
+      container.appendChild(b);
+    });
+    container.addEventListener("click", function(e){
+      var btn = e.target.closest(".swatch");
+      if(!btn) return;
+      container.querySelectorAll(".swatch").forEach(function(s){ s.classList.remove("selected"); });
+      btn.classList.add("selected");
+      onSelect(btn.dataset.color);
+    });
+  }
+  function setSwatchSelection(containerId, hex){
+    var container = document.getElementById(containerId);
+    container.querySelectorAll(".swatch").forEach(function(s){
+      s.classList.toggle("selected", s.dataset.color.toLowerCase() === (hex||"").toLowerCase());
+    });
+  }
+
+  buildSwatchGrid("swatchP1", function(hex){ selectedColorP1 = hex; });
+  buildSwatchGrid("swatchP2", function(hex){ selectedColorP2 = hex; });
+
+  function prefillSetupFromLast(){
+    var last = loadLastPlayers();
+    if(last){
+      document.getElementById("p1name").value = last.p1 || "";
+      document.getElementById("p2name").value = last.p2 || "";
+      selectedColorP1 = last.colorP1 || PALETTE[0];
+      selectedColorP2 = last.colorP2 || PALETTE[1];
+    } else {
+      selectedColorP1 = PALETTE[0];
+      selectedColorP2 = PALETTE[1];
+    }
+    setSwatchSelection("swatchP1", selectedColorP1);
+    setSwatchSelection("swatchP2", selectedColorP2);
+  }
+
+  // ---------- KEYPAD BUILDER ----------
+  // kind 'bid'  -> rows 1-4 / 5-8 / 9-13
+  // kind 'take' -> rows 0-4 / 5-8 / 9-13 (0 squeezed into row 1, same key width as row 3)
+  function buildKeypad(containerId, kind, onSelect){
+    var container = document.getElementById(containerId);
+    container.innerHTML = "";
+    container._value = null;
+    container._onSelect = onSelect;
+
+    var rows = (kind === "take")
+      ? [[0,1,2,3,4],[5,6,7,8],[9,10,11,12,13]]
+      : [[1,2,3,4],[5,6,7,8],[9,10,11,12,13]];
+
+    rows.forEach(function(r){
+      var rowDiv = document.createElement("div");
+      rowDiv.className = "keypad-row";
+      r.forEach(function(n){
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "key"; b.textContent = n; b.dataset.val = n;
+        rowDiv.appendChild(b);
+      });
+      container.appendChild(rowDiv);
+    });
+
+    container.addEventListener("click", function(e){
+      var btn = e.target.closest(".key");
+      if(!btn || btn.classList.contains("disabled")) return;
+      container.querySelectorAll(".key").forEach(function(k){ k.classList.remove("selected"); });
+      btn.classList.add("selected");
+      container._value = parseInt(btn.dataset.val, 10);
+      if(container._onSelect) container._onSelect(container._value);
+    });
+  }
+
+  function keypadValue(containerId){
+    var c = document.getElementById(containerId);
+    return (!c || c._value === undefined) ? null : c._value;
+  }
+  function clearKeypadSelection(containerId){
+    var c = document.getElementById(containerId);
+    c._value = null;
+    c.querySelectorAll(".key").forEach(function(k){ k.classList.remove("selected"); });
+  }
+  function setKeypadValueVisually(containerId, value){
+    var c = document.getElementById(containerId);
+    c._value = value;
+    c.querySelectorAll(".key").forEach(function(k){
+      k.classList.toggle("selected", parseInt(k.dataset.val, 10) === value);
+    });
+  }
+  function setKeyDisabled(containerId, value, disabled){
+    var c = document.getElementById(containerId);
+    c.querySelectorAll(".key").forEach(function(k){
+      if(parseInt(k.dataset.val, 10) === value){
+        k.classList.toggle("disabled", disabled);
+      }
+    });
+  }
+  function markBidOnKeypad(containerId, bidValue){
+    var c = document.getElementById(containerId);
+    c.querySelectorAll(".key").forEach(function(k){
+      k.classList.toggle("bid-marker", parseInt(k.dataset.val, 10) === bidValue);
+    });
+  }
+  function clearAllDisabled(containerId){
+    var c = document.getElementById(containerId);
+    c.querySelectorAll(".key").forEach(function(k){ k.classList.remove("disabled"); });
+  }
+  function setBadge(id, text, clickable){
+    var el = document.getElementById(id);
+    el.textContent = text;
+    el.classList.toggle("clickable", !!clickable);
+  }
+
+  // ---------- SETUP ----------
+  var dealerChoiceVal = "1";
+  document.getElementById("dealerChoice").addEventListener("click", function(e){
+    var opt = e.target.closest(".radio-opt");
+    if(!opt) return;
+    document.querySelectorAll("#dealerChoice .radio-opt").forEach(function(o){o.classList.remove("selected");});
+    opt.classList.add("selected");
+    dealerChoiceVal = opt.getAttribute("data-val");
+  });
+
+  document.getElementById("startBtn").addEventListener("click", function(){
+    var p1 = document.getElementById("p1name").value.trim() || "Player 1";
+    var p2 = document.getElementById("p2name").value.trim() || "Player 2";
+    var colorP1 = selectedColorP1, colorP2 = selectedColorP2;
+    state = freshState(p1, p2, dealerChoiceVal === "1", colorP1, colorP2);
+    saveLastPlayers(p1, p2, colorP1, colorP2);
+    applyPlayerColors(colorP1, colorP2);
+    save();
+    renderGame();
+    show("screen-game");
+  });
+
+  // ---------- BID KEYPAD FLOW ----------
+  function bidNonDealerSelect(v){
+    setBadge("bidNonDealerVal", v, true);
+    setDisplay("kp-bidNonDealer", false);
+    var illegal = 13 - v;
+
+    // Grey out the illegal (13-N) option on the dealer's keypad.
+    clearAllDisabled("kp-bidDealer");
+    setKeyDisabled("kp-bidDealer", illegal, true);
+
+    // If the dealer had already picked that now-illegal value, clear it and re-open.
+    var dealerBadge = document.getElementById("bidDealerVal");
+    if(dealerBadge.classList.contains("clickable") && keypadValue("kp-bidDealer") === illegal){
+      clearKeypadSelection("kp-bidDealer");
+      setKeyDisabled("kp-bidDealer", illegal, true);
+      setBadge("bidDealerVal", "\u2013", false);
+      setDisplay("kp-bidDealer", true);
+      return;
+    }
+
+    // Only auto-advance to dealer if dealer hasn't already answered.
+    if(!dealerBadge.classList.contains("clickable")){
+      setDisplay("kp-bidDealer", true);
+    }
+  }
+  function bidDealerSelect(v){
+    setBadge("bidDealerVal", v, true);
+    setDisplay("kp-bidDealer", false);
+  }
+  function openBidKeypad(which){
+    if(which === "nonDealer"){
+      setDisplay("kp-bidNonDealer", true);
+      setDisplay("kp-bidDealer", false);
+    } else {
+      setDisplay("kp-bidDealer", true);
+      setDisplay("kp-bidNonDealer", false);
+    }
+  }
+  document.getElementById("bidNonDealerVal").addEventListener("click", function(){
+    if(this.classList.contains("clickable")) openBidKeypad("nonDealer");
+  });
+  document.getElementById("bidDealerVal").addEventListener("click", function(){
+    if(this.classList.contains("clickable")) openBidKeypad("dealer");
+  });
+
+  // ---------- TAKE KEYPAD FLOW (linked: other side auto-fills to 13-N) ----------
+  function tricksP1Select(v){
+    setBadge("tricksP1Val", v, true);
+    setDisplay("kp-tricksP1", false);
+    var other = 13 - v;
+    setKeypadValueVisually("kp-tricksP2", other);
+    setBadge("tricksP2Val", other, true);
+    setDisplay("kp-tricksP2", false);
+  }
+  function tricksP2Select(v){
+    setBadge("tricksP2Val", v, true);
+    setDisplay("kp-tricksP2", false);
+    var other = 13 - v;
+    setKeypadValueVisually("kp-tricksP1", other);
+    setBadge("tricksP1Val", other, true);
+    setDisplay("kp-tricksP1", false);
+  }
+  function openTricksKeypad(which){
+    if(which === "p1"){
+      setDisplay("kp-tricksP1", true);
+      setDisplay("kp-tricksP2", false);
+    } else {
+      setDisplay("kp-tricksP2", true);
+      setDisplay("kp-tricksP1", false);
+    }
+  }
+  document.getElementById("tricksP1Val").addEventListener("click", function(){
+    if(this.classList.contains("clickable")) openTricksKeypad("p1");
+  });
+  document.getElementById("tricksP2Val").addEventListener("click", function(){
+    if(this.classList.contains("clickable")) openTricksKeypad("p2");
+  });
+
+  // ---------- GAME RENDER ----------
+  function renderGame(){
+    applyPlayerColors(state.colorP1 || PALETTE[0], state.colorP2 || PALETTE[1]);
+
+    document.getElementById("sb-name1").textContent = state.p1;
+    document.getElementById("sb-name2").textContent = state.p2;
+    document.getElementById("sb-total1").textContent = state.totals.p1;
+    document.getElementById("sb-total2").textContent = state.totals.p2;
+    document.getElementById("roundNum").textContent = state.round;
+    document.getElementById("dealerName").textContent = state.dealerIsP1 ? state.p1 : state.p2;
+    document.getElementById("bidStageHeader").textContent = "Round " + state.round + ": Make bids";
+
+    var nonDealerName = state.dealerIsP1 ? state.p2 : state.p1;
+    var dealerName = state.dealerIsP1 ? state.p1 : state.p2;
+    document.getElementById("bidNonDealerName").textContent = nonDealerName;
+    document.getElementById("bidDealerName").textContent = dealerName;
+    document.getElementById("bidNonDealerRow").className = "who-row " + (state.dealerIsP1 ? "p2" : "p1");
+    document.getElementById("bidDealerRow").className = "who-row " + (state.dealerIsP1 ? "p1" : "p2");
+
+    setBadge("bidNonDealerVal", "\u2013", false);
+    setBadge("bidDealerVal", "\u2013", false);
+    document.getElementById("bidStatus").innerHTML = "&nbsp;";
+    setBadge("tricksP1Val", "\u2013", false);
+    setBadge("tricksP2Val", "\u2013", false);
+    document.getElementById("trickStatus").innerHTML = "&nbsp;";
+
+    buildKeypad("kp-bidNonDealer", "bid", bidNonDealerSelect);
+    buildKeypad("kp-bidDealer", "bid", bidDealerSelect);
+    buildKeypad("kp-tricksP1", "take", tricksP1Select);
+    buildKeypad("kp-tricksP2", "take", tricksP2Select);
+
+    // Only the non-dealer's keypad is open to start with bidding.
+    setDisplay("kp-bidNonDealer", true);
+    setDisplay("kp-bidDealer", false);
+
+    document.getElementById("biddingCard").style.display = "";
+    document.getElementById("tricksCard").style.display = "none";
+
+    renderHistory();
+  }
+
+  function renderHistory(){
+    var body = document.getElementById("historyBody");
+    if(state.history.length === 0){
+      document.getElementById("historyCard").style.display = "none";
+      return;
+    }
+    document.getElementById("historyCard").style.display = "";
+    document.getElementById("th1").textContent = state.p1;
+    document.getElementById("th2").textContent = state.p2;
+    body.innerHTML = "";
+    state.history.forEach(function(h){
+      var tr = document.createElement("tr");
+      var c1 = h.scoreP1 >= 0 ? "pos" : "neg";
+      var c2 = h.scoreP2 >= 0 ? "pos" : "neg";
+      tr.innerHTML =
+        "<td>"+h.round+"</td>"+
+        "<td>"+h.bidP1+"/"+h.tricksP1+" &rarr; <span class='"+c1+"'>"+h.scoreP1+"</span></td>"+
+        "<td>"+h.bidP2+"/"+h.tricksP2+" &rarr; <span class='"+c2+"'>"+h.scoreP2+"</span></td>";
+      body.appendChild(tr);
+    });
+  }
+
+  // ---------- CONFIRM BIDS ----------
+  document.getElementById("confirmBidsBtn").addEventListener("click", function(){
+    var nonDealerVal = keypadValue("kp-bidNonDealer");
+    var dealerVal = keypadValue("kp-bidDealer");
+    var statusEl = document.getElementById("bidStatus");
+
+    if(nonDealerVal === null){
+      statusEl.textContent = "Non-dealer needs to pick a bid.";
+      return;
+    }
+    if(dealerVal === null){
+      statusEl.textContent = "Dealer needs to pick a bid.";
+      return;
+    }
+    if(nonDealerVal + dealerVal === 13){
+      // Should be unreachable now the illegal key is greyed out - kept as a defensive fallback.
+      statusEl.textContent = "Bids can never total 13. Dealer, please pick a different bid.";
+      clearKeypadSelection("kp-bidDealer");
+      setKeyDisabled("kp-bidDealer", 13 - nonDealerVal, true);
+      setBadge("bidDealerVal", "\u2013", false);
+      setDisplay("kp-bidNonDealer", false);
+      setDisplay("kp-bidDealer", true);
+      return;
+    }
+    statusEl.innerHTML = "&nbsp;";
+
+    var bidP1 = state.dealerIsP1 ? dealerVal : nonDealerVal;
+    var bidP2 = state.dealerIsP1 ? nonDealerVal : dealerVal;
+
+    state.pendingBidP1 = bidP1;
+    state.pendingBidP2 = bidP2;
+    save();
+
+    document.getElementById("trickName1").textContent = state.p1;
+    document.getElementById("trickBid1").textContent = "Bid " + bidP1;
+    document.getElementById("trickName2").textContent = state.p2;
+    document.getElementById("trickBid2").textContent = "Bid " + bidP2;
+    document.getElementById("tricksStageHeader").textContent = "Round " + state.round + ": Tricks taken";
+
+    // Highlight each player's own bid number on their take keypad.
+    markBidOnKeypad("kp-tricksP1", bidP1);
+    markBidOnKeypad("kp-tricksP2", bidP2);
+
+    // No keypad shows yet - tapping either player's "-" opens theirs.
+    setDisplay("kp-tricksP1", false);
+    setDisplay("kp-tricksP2", false);
+    setBadge("tricksP1Val", "\u2013", true);
+    setBadge("tricksP2Val", "\u2013", true);
+
+    document.getElementById("biddingCard").style.display = "none";
+    document.getElementById("tricksCard").style.display = "";
+  });
+
+  // ---------- CONFIRM TRICKS / SCORING ----------
+  document.getElementById("confirmTricksBtn").addEventListener("click", function(){
+    var t1 = keypadValue("kp-tricksP1");
+    var t2 = keypadValue("kp-tricksP2");
+    var statusEl = document.getElementById("trickStatus");
+
+    if(t1 === null || t2 === null){
+      statusEl.textContent = "Tap either player's tricks taken to begin.";
+      return;
+    }
+    if(t1 + t2 !== 13){
+      // Should be unreachable (the two sides are always linked to total 13),
+      // but guarded defensively - hard rule, no override.
+      statusEl.textContent = "Tricks must total 13 (currently " + (t1+t2) + "). Please re-enter.";
+      clearKeypadSelection("kp-tricksP1");
+      clearKeypadSelection("kp-tricksP2");
+      setBadge("tricksP1Val", "\u2013", true);
+      setBadge("tricksP2Val", "\u2013", true);
+      setDisplay("kp-tricksP1", false);
+      setDisplay("kp-tricksP2", false);
+      return;
+    }
+    statusEl.innerHTML = "&nbsp;";
+
+    var bidP1 = state.pendingBidP1, bidP2 = state.pendingBidP2;
+    var scoreP1 = calcScore(bidP1, t1);
+    var scoreP2 = calcScore(bidP2, t2);
+
+    state.history.push({
+      round: state.round,
+      bidP1: bidP1, bidP2: bidP2,
+      tricksP1: t1, tricksP2: t2,
+      scoreP1: scoreP1, scoreP2: scoreP2
+    });
+    state.totals.p1 += scoreP1;
+    state.totals.p2 += scoreP2;
+
+    if(state.round >= 6){
+      save();
+      finishGame();
+      return;
+    }
+
+    state.round += 1;
+    state.dealerIsP1 = !state.dealerIsP1;
+    delete state.pendingBidP1;
+    delete state.pendingBidP2;
+    save();
+    renderGame();
+  });
+
+  function finishGame(){
+    renderGame();
+    document.getElementById("biddingCard").style.display = "none";
+    document.getElementById("tricksCard").style.display = "none";
+
+    var t1 = state.totals.p1, t2 = state.totals.p2;
+    var msg;
+    if(t1 === t2){
+      msg = "It's a tie! " + t1 + " points each.";
+    } else if(t1 > t2){
+      msg = state.p1 + " wins by " + (t1 - t2) + " points!";
+    } else {
+      msg = state.p2 + " wins by " + (t2 - t1) + " points!";
+    }
+    document.getElementById("finalModalMsg").textContent = msg;
+    document.getElementById("finalModal").style.display = "flex";
+  }
+
+  document.getElementById("finalModalOk").addEventListener("click", function(){
+    document.getElementById("finalModal").style.display = "none";
+  });
+
+  // ---------- NEW GAME (clickable at any stage) ----------
+  document.getElementById("resetBtn").addEventListener("click", function(){
+    if(!confirm("Start a new game? This will clear the current scores.")) return;
+    clearSave();
+    state = null;
+    prefillSetupFromLast();
+    show("screen-setup");
+  });
+
+  // ---------- INIT ----------
+  prefillSetupFromLast();
+
+  var resumed = load();
+  if(resumed && resumed.p1 && resumed.round){
+    state = resumed;
+    renderGame();
+    show("screen-game");
+  }
+})();
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("service-worker.js").catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
