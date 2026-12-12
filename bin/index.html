@@ -67,6 +67,8 @@ dialog h2{margin:0 0 14px;font-size:1.3rem}
 .row:last-of-type{border-bottom:0}
 .row label{font-weight:600}
 .row small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
+input[type=date]{font:inherit;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#resetBrown{margin-top:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;padding:8px 14px;border-radius:999px;cursor:pointer}
 select{font:inherit;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .pair{display:flex;gap:6px}
 input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
@@ -86,12 +88,11 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
   <div id="cards"></div>
   <ul class="notes">
     <li><b>Remember:</b> bins out by 7am to allow for early collections.</li>
-    <li>2027 dates coming soon. They will arrive on your phone automatically.</li>
   </ul>
   <footer>
     <p id="updmsg">You currently have the latest version. Tap Refresh to download the latest version.</p>
     <button id="refresh" type="button">Refresh</button>
-    <p>Based on the Worcester City Council 2026 collection calendar</p>
+    <p>Based on the Worcester City Council 2026 and 2027 collection calendars</p>
   </footer>
 </main>
 
@@ -105,25 +106,32 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
     </select>
   </div>
   <div class="row">
-    <label for="hasBrown">Show brown bin<small>Tick if you subscribe to the brown bin (garden waste) service</small></label>
+    <label for="hasBrown">Garden Waste (Brown Bin)<small>Tick if you subscribe to the Garden Waste service</small></label>
     <input type="checkbox" id="hasBrown">
   </div>
   <div id="brownOpts" hidden>
     <div class="row">
-      <label for="brownDay">Usual brown bin day<small>Collected every other week, in Green bin weeks</small></label>
+      <label for="brownDay">Collection day<small>Normally the day before your Green Bin</small></label>
       <select id="brownDay">
         <option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option>
         <option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option>
       </select>
     </div>
     <div class="row">
-      <label>Service starts</label>
-      <div class="pair"><select id="bsD"></select><select id="bsM"></select></div>
+      <label for="brownWeeks">Collected fortnightly<small>Normally in the same weeks as your Green Bin</small></label>
+      <select id="brownWeeks">
+        <option value="green">Green Bin weeks</option><option value="black">Black Bin weeks</option>
+      </select>
     </div>
     <div class="row">
-      <label>Service ends</label>
-      <div class="pair"><select id="beD"></select><select id="beM"></select></div>
+      <label for="bStart">Service starts<small>Council dates unless you change them</small></label>
+      <input type="date" id="bStart">
     </div>
+    <div class="row">
+      <label for="bEnd">Service ends</label>
+      <input type="date" id="bEnd">
+    </div>
+    <button id="resetBrown" type="button">Use the council’s day and dates</button>
   </div>
   <button id="done">Done</button>
 </dialog>
@@ -153,9 +161,16 @@ var BINS = {
 };
 
 /* ---------- Settings ---------- */
-/* Brown bin is a paid subscription, so it is off until the user opts in.
-   brownDay null = "the day before the Green bin" until the user picks one. */
-var DEFAULTS = {day:3, hasBrown:false, brownDay:null, bsD:19, bsM:0, beD:17, beM:11};
+/* Garden waste (brown) bin is a paid subscription, so it is off until the user opts in.
+   It is collected fortnightly, in the same weeks as the Green bin.
+   brownDay null = "the day before the Green bin"; brownWeeks 'green' = same weeks as Green (adjustable); bStart/bEnd null = the council dates below.
+   COUNCIL_BROWN: the council's service seasons. Edit or add a line when the council publishes
+   or extends dates (the 2027 end date may be extended in the autumn). */
+var COUNCIL_BROWN = [
+  {start: '2026-01-19', end: '2026-12-17'},
+  {start: '2027-01-19', end: '2027-12-17'}
+];
+var DEFAULTS = {day:3, hasBrown:false, brownDay:null, brownWeeks:'green', bStart:null, bEnd:null};
 var KEY = 'bin.settings.v1';
 var S = load();
 function load(){
@@ -173,10 +188,20 @@ function mondayOf(t){ return t - ((new Date(t).getUTCDay() + 6) % 7) * DAY; }
 function isGreenWeek(mon){ var w = Math.round((mon - ANCHOR_GREEN_MONDAY) / (7 * DAY)); return ((w % 2) + 2) % 2 === 0; }
 function iso(t){ return new Date(t).toISOString().slice(0,10); }
 function inBrownSeason(t){
-  var y = new Date(t).getUTCFullYear();
-  return t >= Date.UTC(y, S.bsM, S.bsD) && t <= Date.UTC(y, S.beM, S.beD);
+  if (S.bStart || S.bEnd) return t >= Date.parse(brownStart()) && t <= Date.parse(brownEnd());
+  for (var i = 0; i < COUNCIL_BROWN.length; i++)      // council dates: any listed season
+    if (t >= Date.parse(COUNCIL_BROWN[i].start) && t <= Date.parse(COUNCIL_BROWN[i].end)) return true;
+  return false;
 }
 
+/* The council season that is running now, or the next one (or the last, if all are over) */
+function councilSeason(){
+  var today = iso(todayUTC());
+  for (var i = 0; i < COUNCIL_BROWN.length; i++) if (COUNCIL_BROWN[i].end >= today) return COUNCIL_BROWN[i];
+  return COUNCIL_BROWN[COUNCIL_BROWN.length - 1];
+}
+function brownStart(){ return S.bStart || councilSeason().start; }
+function brownEnd(){ return S.bEnd || councilSeason().end; }
 function brownDay(){ return S.brownDay || Math.max(1, S.day - 1); }
 
 /* Next `count` collections for a bin, on or after `from` */
@@ -184,7 +209,8 @@ function collections(type, from, count){
   var out = [], mon = mondayOf(from) - 7 * DAY;
   for (var i = 0; i < 110 && out.length < count; i++, mon += 7 * DAY){
     var green = isGreenWeek(mon);
-    if ((type === 'black') === green) continue;       // black on black weeks, green/brown on green weeks
+    var wantGreen = type === 'black' ? false : type === 'green' ? true : S.brownWeeks !== 'black';
+    if (green !== wantGreen) continue;                // fortnightly; brown follows green weeks unless changed
     var d = mon + (S.day - 1) * DAY;
     if (type === 'brown'){ d = mon + (brownDay() - 1) * DAY; if (!inBrownSeason(d)) continue; }
     var note = '', m = MOVED[iso(d)];
@@ -263,7 +289,7 @@ function render(){
 
 /* ---------- Updates ----------
    APP_VERSION must match the number in sw.js ('bin-vN'). */
-var APP_VERSION = 2;
+var APP_VERSION = 4;
 var LATEST_MSG = 'You currently have the latest version. Tap Refresh to download the latest version.';
 var updMsg = document.getElementById('updmsg');
 
@@ -302,34 +328,29 @@ document.getElementById('refresh').addEventListener('click', hardRefresh);
 
 /* ---------- Settings dialog ---------- */
 var dlg = document.getElementById('settings');
-function fillSelects(){
-  ['bsD','beD'].forEach(function(id){
-    var sel = document.getElementById(id), h = '';
-    for (var i = 1; i <= 31; i++) h += '<option value="' + i + '">' + i + '</option>';
-    sel.innerHTML = h;
-  });
-  ['bsM','beM'].forEach(function(id){
-    var sel = document.getElementById(id), h = '';
-    MONTHS.forEach(function(m, i){ h += '<option value="' + i + '">' + m + '</option>'; });
-    sel.innerHTML = h;
-  });
-}
 function syncInputs(){
   document.getElementById('day').value = S.day;
   document.getElementById('hasBrown').checked = S.hasBrown;
   document.getElementById('brownDay').value = brownDay();
-  ['bsD','bsM','beD','beM'].forEach(function(id){ document.getElementById(id).value = S[id]; });
+  document.getElementById('brownWeeks').value = S.brownWeeks;
+  document.getElementById('bStart').value = brownStart();
+  document.getElementById('bEnd').value = brownEnd();
   document.getElementById('brownOpts').hidden = !S.hasBrown;
 }
-fillSelects(); syncInputs();
+syncInputs();
 
 document.getElementById('gear').addEventListener('click', function(){ syncInputs(); dlg.showModal(); });
 document.getElementById('done').addEventListener('click', function(){ dlg.close(); });
+document.getElementById('resetBrown').addEventListener('click', function(){
+  S.brownDay = null; S.brownWeeks = 'green'; S.bStart = null; S.bEnd = null; save(); syncInputs(); render();
+});
 dlg.addEventListener('click', function(e){ if (e.target === dlg) dlg.close(); });
 dlg.addEventListener('change', function(e){
   var id = e.target.id;
   if (id === 'hasBrown') S.hasBrown = e.target.checked;
-  else if (id in DEFAULTS) S[id] = parseInt(e.target.value, 10);
+  else if (id === 'day' || id === 'brownDay') S[id] = parseInt(e.target.value, 10);
+  else if (id === 'brownWeeks') S.brownWeeks = e.target.value;
+  else if ((id === 'bStart' || id === 'bEnd') && e.target.value) S[id] = e.target.value;
   save(); syncInputs(); render();
 });
 
