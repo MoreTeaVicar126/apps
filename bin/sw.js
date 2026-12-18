@@ -1,6 +1,6 @@
 /* Bin – service worker: works offline, updates quietly in the background.
    Bump CACHE when you change any file so phones pick up the new version. */
-var CACHE = 'bin-v4';
+var CACHE = 'bin-v5';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
              'icon-maskable-512.png', 'apple-touch-icon.png'];
 

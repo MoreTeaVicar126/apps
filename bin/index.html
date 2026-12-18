@@ -111,14 +111,14 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
   </div>
   <div id="brownOpts" hidden>
     <div class="row">
-      <label for="brownDay">Collection day<small>Normally the day before your Green Bin</small></label>
+      <label for="brownDay">Collection day<small>Council day for this route: Tuesday</small></label>
       <select id="brownDay">
         <option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option>
         <option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option>
       </select>
     </div>
     <div class="row">
-      <label for="brownWeeks">Collected fortnightly<small>Normally in the same weeks as your Green Bin</small></label>
+      <label for="brownWeeks">Collected fortnightly<small>Council: week 2, the same weeks as your Black Bin</small></label>
       <select id="brownWeeks">
         <option value="green">Green Bin weeks</option><option value="black">Black Bin weeks</option>
       </select>
@@ -163,14 +163,16 @@ var BINS = {
 /* ---------- Settings ---------- */
 /* Garden waste (brown) bin is a paid subscription, so it is off until the user opts in.
    It is collected fortnightly, in the same weeks as the Green bin.
-   brownDay null = "the day before the Green bin"; brownWeeks 'green' = same weeks as Green (adjustable); bStart/bEnd null = the council dates below.
+   brownDay/brownWeeks default to the council's allocation for this route (Tuesday, Black bin weeks); bStart/bEnd null = the council dates below.
    COUNCIL_BROWN: the council's service seasons. Edit or add a line when the council publishes
    or extends dates (the 2027 end date may be extended in the autumn). */
 var COUNCIL_BROWN = [
   {start: '2026-01-19', end: '2026-12-17'},
-  {start: '2027-01-19', end: '2027-12-17'}
+  {start: '2027-01-26', end: '2027-12-17'}      // 24 fortnightly collections, 26 Jan to 14 Dec 2027
 ];
-var DEFAULTS = {day:3, hasBrown:false, brownDay:null, brownWeeks:'green', bStart:null, bEnd:null};
+/* Council's 2027 letter for this route: Tuesday collections, "week 2" (= the Black bin weeks). */
+var COUNCIL_BROWN_DAY = 2, COUNCIL_BROWN_WEEKS = 'black';
+var DEFAULTS = {day:3, hasBrown:true, brownDay:COUNCIL_BROWN_DAY, brownWeeks:COUNCIL_BROWN_WEEKS, bStart:null, bEnd:null, v:2};
 var KEY = 'bin.settings.v1';
 var S = load();
 function load(){
@@ -178,6 +180,10 @@ function load(){
   try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){}
   var out = {};
   for (k in DEFAULTS) out[k] = (s[k] === undefined) ? DEFAULTS[k] : s[k];
+  if (s.v !== 2){                                   // settings saved by an older version: adopt the 2027 council defaults
+    out.hasBrown = true; out.brownDay = COUNCIL_BROWN_DAY; out.brownWeeks = COUNCIL_BROWN_WEEKS;
+    out.bStart = null; out.bEnd = null; out.v = 2;
+  }
   return out;
 }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
@@ -202,7 +208,7 @@ function councilSeason(){
 }
 function brownStart(){ return S.bStart || councilSeason().start; }
 function brownEnd(){ return S.bEnd || councilSeason().end; }
-function brownDay(){ return S.brownDay || Math.max(1, S.day - 1); }
+function brownDay(){ return S.brownDay || COUNCIL_BROWN_DAY; }
 
 /* Next `count` collections for a bin, on or after `from` */
 function collections(type, from, count){
@@ -289,7 +295,7 @@ function render(){
 
 /* ---------- Updates ----------
    APP_VERSION must match the number in sw.js ('bin-vN'). */
-var APP_VERSION = 4;
+var APP_VERSION = 5;
 var LATEST_MSG = 'You currently have the latest version. Tap Refresh to download the latest version.';
 var updMsg = document.getElementById('updmsg');
 
@@ -342,15 +348,26 @@ syncInputs();
 document.getElementById('gear').addEventListener('click', function(){ syncInputs(); dlg.showModal(); });
 document.getElementById('done').addEventListener('click', function(){ dlg.close(); });
 document.getElementById('resetBrown').addEventListener('click', function(){
-  S.brownDay = null; S.brownWeeks = 'green'; S.bStart = null; S.bEnd = null; save(); syncInputs(); render();
+  S.brownDay = COUNCIL_BROWN_DAY; S.brownWeeks = COUNCIL_BROWN_WEEKS; S.bStart = null; S.bEnd = null; save(); syncInputs(); render();
 });
 dlg.addEventListener('click', function(e){ if (e.target === dlg) dlg.close(); });
 dlg.addEventListener('change', function(e){
   var id = e.target.id;
+  /* Changing the council's brown bin day, weeks or dates needs confirming */
+  var isBrownSetting = id === 'brownDay' || id === 'brownWeeks' || id === 'bStart' || id === 'bEnd';
+  if (isBrownSetting && e.target.value){
+    var council = id === 'brownDay' ? String(COUNCIL_BROWN_DAY) : id === 'brownWeeks' ? COUNCIL_BROWN_WEEKS
+                : id === 'bStart' ? councilSeason().start : councilSeason().end;
+    if (e.target.value !== council &&
+        !confirm('Are you sure?\n\nThe brown bin day, weeks and dates are set by Worcester City Council for your route. Only change them if your collections are different.')){
+      syncInputs(); return;
+    }
+  }
   if (id === 'hasBrown') S.hasBrown = e.target.checked;
-  else if (id === 'day' || id === 'brownDay') S[id] = parseInt(e.target.value, 10);
+  else if (id === 'day') S.day = parseInt(e.target.value, 10);
+  else if (id === 'brownDay') S.brownDay = parseInt(e.target.value, 10);
   else if (id === 'brownWeeks') S.brownWeeks = e.target.value;
-  else if ((id === 'bStart' || id === 'bEnd') && e.target.value) S[id] = e.target.value;
+  else if ((id === 'bStart' || id === 'bEnd') && e.target.value) S[id] = (e.target.value === (id === 'bStart' ? councilSeason().start : councilSeason().end)) ? null : e.target.value;
   save(); syncInputs(); render();
 });
 
